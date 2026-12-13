@@ -6,7 +6,8 @@
 #include "ism330dhcx.h"
 #include "mmc5983ma.h"
 #include "fusion.h"
-#include "benchmark.h"
+//uncomment for DWT or startup transient benchmarking
+//#include "benchmark.h"
 
 volatile uint8_t imu_data_ready = 0;
 volatile uint8_t mag_data_ready = 0;
@@ -44,9 +45,8 @@ int main(void)
 	//seed quaternion with ~zero-transient orientation
 	Mahony_Init(q, accel_g, m_gauss);
 
-
-	// 1. Start benchmark clock
-	AHRS_Reset_Benchmark();
+	//uncomment for startup transient benchmarking (also uncomment benchmark.h and AHRS_IsSettled block below)
+	//AHRS_Reset_Benchmark();
 
 	while (1)
 	{
@@ -66,10 +66,12 @@ int main(void)
 			//Benchmark_Mahony(q, accel_g, gyro_rads, m_gauss, mag_data_ready);
 
 			Mahony_Update(q, accel_g, gyro_rads, m_gauss, mag_data_ready);
-			if (AHRS_IsSettled()) {
-			        uint32_t t_settled = AHRS_GetTransientTimeMs();
-			        USB_Print("T_settled = %d\r\n", t_settled);
-			    }
+
+			//uncomment for startup transient benchmarking (comment out the quaternion stream to log only settling time)
+			//if (AHRS_IsSettled()) {
+			//        uint32_t t_settled = AHRS_GetTransientTimeMs();
+			//        USB_Print("T_settled = %d\r\n", t_settled);
+			//}
 
 			USB_Print("%f, %f, %f, %f\r\n", q[0], q[1], q[2], q[3]);
 			if(mag_data_ready){
@@ -96,12 +98,11 @@ int main(void)
 				mag_data_ready = 1;
 
 				//uncomment for magnetometer calibration (comment out the quaternion stream and MMC_Read_Data call above)
-				//MMC_Read_Data_NonCalibrated
+				//MMC_Read_Data_NonCalibrated(m_gauss);
 				//USB_Print("%f, %f, %f\r\n", m_gauss[0], m_gauss[1], m_gauss[2]);
 
 				//sensor axes are physically misaligned, z_accel = -z_mag
 				m_gauss[2] = -m_gauss[2];
-
 			}
 			else if (HAL_GetTick() - t_trig > 20)
 			{
@@ -109,11 +110,8 @@ int main(void)
 				waiting = 0;
 			}
 		}
-
 	}
 }
-
-
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
